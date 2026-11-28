@@ -98,6 +98,7 @@ OPTION_NAMES = {
     "crossover": "run_crossover",
     "pdlp_tol": "pdlp_optimality_tolerance",
     "separate_process": None,
+    "native": "native",
 }
 
 OPTION_VALUES = {
@@ -120,7 +121,8 @@ def hipo_available() -> bool:
 
     HiGHS loads HiPO's orderings and its BLAS from a library at run time.
     Without that library HiGHS logs an error and runs simplex. This function
-    solves a two-column model with the log captured, once per process.
+    solves a two-column model with the log captured, once per process. It then
+    resets the HiGHS thread scheduler. The next solve sets the thread count.
     """
     if "hipo" not in _PROBED:
         import highspy
@@ -138,6 +140,7 @@ def hipo_available() -> bool:
         highs.addRow(1.0, inf, 2, np.arange(2, dtype=np.int32), np.ones(2))
         highs.setOptionValue("solver", "hipo")
         highs.run()
+        highspy.Highs.resetGlobalScheduler(True)
         _PROBED["hipo"] = not any("unavailable" in line for line in lines)
     return _PROBED["hipo"]
 

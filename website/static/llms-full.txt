@@ -2838,6 +2838,7 @@ newton_system    hipo_system
 crossover        run_crossover
 pdlp_tol         pdlp_optimality_tolerance
 separate_process None
+native           native
 ```
 
 An `Option` has a `name`, the `kind` it takes, what it `does`, and its
@@ -2862,6 +2863,7 @@ An `Option` has a `name`, the `kind` it takes, what it `does`, and its
 | `crossover` | `choose` / `off` / `on` | whether an interior point is moved to a vertex after the solve | `run_crossover` | `Crossover` | `intpnt_basis` | `solutiontype` |
 | `pdlp_tol` | float | relative tolerance at which the first-order method stops | `pdlp_optimality_tolerance` | not supported | not supported | not supported |
 | `separate_process` | bool | whether the solver runs in a process of its own | not supported | not supported | not supported | `solvelink` |
+| `native` | mapping | options passed to the solver under its own names | `native` | not supported | not supported | not supported |
 
 A choice each solver writes differently is given once and translated. The
 value a caller writes has one meaning for every solver. No solver supports
@@ -2873,6 +2875,12 @@ optimizer on a model with integer columns. `method` is `choose` there, and
 any other choice raises. The guide on [interior point and first-order
 methods](/guides/highs-methods) gives the memory each method requires. It
 also gives the installation of a HiGHS with HiPO and a GPU.
+
+`native` passes a mapping of option names to values to HiGHS unchanged, for
+example `{"native": {"ipm_optimality_tolerance": 1e-6}}`. HiGHS checks each
+name and each value, and a name or a value it rejects raises `ValueError`. A
+name that another option also sets raises `ValueError`. Gurobi, Mosek and
+GAMS do not support `native`.
 
 ## Progress reporting
 

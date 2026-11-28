@@ -173,6 +173,7 @@ OPTION_NAMES = {
     "crossover": "solutiontype",
     "pdlp_tol": None,
     "separate_process": "solvelink",
+    "native": None,
 }
 
 LOAD_LIBRARY, CALL_MODULE = 5, 2

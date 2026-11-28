@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 
@@ -10,8 +13,8 @@ from nimopt.solvers.options import OPTIONS as VOCABULARY
 from nimopt.term import Sum
 
 
-def test_the_vocabulary_names_sixteen_options_each_stating_what_it_does():
-    assert len(OPTIONS) == 16
+def test_the_vocabulary_names_seventeen_options_each_stating_what_it_does():
+    assert len(OPTIONS) == 17
     assert all(isinstance(o, Option) for o in OPTIONS)
     assert all(o.does for o in OPTIONS), "every option says what it does"
     assert set(BY_NAME) == {o.name for o in OPTIONS}
@@ -25,6 +28,7 @@ def test_a_choice_states_its_values_and_a_scalar_states_none():
     assert BY_NAME["crossover"].choices == ("choose", "off", "on")
     assert BY_NAME["time_limit"].choices == ()
     assert BY_NAME["separate_process"].kind == "bool"
+    assert BY_NAME["native"].kind == "mapping"
 
 
 def test_no_options_are_no_options():
@@ -177,6 +181,75 @@ def test_a_thread_count_highs_cannot_take_says_why():
         highs.solve(tiny(), "min", {"threads": 3})
 
 
+def test_hipo_with_a_thread_count_solves_in_a_new_process():
+    # the HiPO probe solves a model before the first solve of the caller; the
+    # thread count of that first solve must still be accepted
+    if not highs.hipo_available():
+        pytest.skip("this HiGHS provides no HiPO extras library")
+    code = (
+        "import numpy as np\n"
+        "from nimopt.model import Model\n"
+        "from nimopt.param import Param\n"
+        "from nimopt.sets import Set\n"
+        "from nimopt.solvers import highs\n"
+        "from nimopt.term import Sum\n"
+        "T = Set('T', np.array([0, 1]))\n"
+        "m = Model('m')\n"
+        "x = m.var('x', (T,), upper=1.0)\n"
+        "one = Param.from_dense('one', (T,), np.ones(2))\n"
+        "m.constraint('cap', one[T] * x[T] <= 1.0)\n"
+        "m.set_objective(Sum(T, one[T] * x[T]))\n"
+        "options = {'method': 'hipo', 'crossover': 'off', 'threads': 2}\n"
+        "print(highs.solve(m.assemble(), 'min', options).status)\n"
+    )
+    got = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False
+    )
+    assert got.stdout.strip().splitlines()[-1:] == ["optimal"], got.stderr
+
+
+def test_native_passes_highs_options_under_their_own_names():
+    options = {"native": {"ipm_optimality_tolerance": 1e-6}}
+    result = highs.solve(tiny(), "min", options)
+    assert result.status == "optimal"
+    _, value = result.backend.getOptionValue("ipm_optimality_tolerance")
+    assert value == 1e-6
+
+
+def test_a_native_option_highs_rejects_raises():
+    with pytest.raises(ValueError, match="HiGHS rejected option 'ipm_optimality_t"):
+        highs.solve(tiny(), "min", {"native": {"ipm_optimality_tolerence": 1e-6}})
+
+
+def test_a_native_option_also_set_by_a_shared_option_raises():
+    with pytest.raises(ValueError, match="set it once"):
+        translated(
+            {"time_limit": 5.0, "native": {"time_limit": 9.0}},
+            highs.OPTION_NAMES,
+            highs.OPTION_VALUES,
+            solver="highs",
+        )
+
+
+def test_native_takes_a_mapping_with_string_keys():
+    with pytest.raises(TypeError, match="option 'native' takes a mapping"):
+        checked({"native": [("presolve", "off")]})
+    with pytest.raises(TypeError, match="option 'native' takes a mapping"):
+        checked({"native": {1: 2.0}})
+
+
+def test_a_solver_without_native_options_raises_by_name():
+    from nimopt.solvers import gurobi
+
+    with pytest.raises(ValueError, match="gurobi has no option 'native'"):
+        translated(
+            {"native": {"Method": 2}},
+            gurobi.OPTION_NAMES,
+            gurobi.OPTION_VALUES,
+            solver="gurobi",
+        )
+
+
 def test_the_vocabulary_reads_back_without_naming_a_solver():
     from nimopt import options
 
@@ -223,7 +296,7 @@ def test_every_native_highs_name_resolves_in_highs():
     probe = {"float": 1.0, "int": 1, "bool": False, "choice": None}
     unresolved = []
     for option in options("highs"):
-        if option.native is None:
+        if option.native is None or option.kind == "mapping":
             continue
         value = (
             dict(option.native_choices)[option.choices[0]]

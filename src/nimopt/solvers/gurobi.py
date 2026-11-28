@@ -95,6 +95,7 @@ OPTION_NAMES = {
     "crossover": "Crossover",
     "pdlp_tol": None,
     "separate_process": None,
+    "native": None,
 }
 
 OPTION_VALUES = {

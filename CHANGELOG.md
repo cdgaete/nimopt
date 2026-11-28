@@ -18,6 +18,14 @@ only correct defects of that release, from 0. The releases up to 0.4.1 follow
 
 ## Unreleased
 
+### Added
+
+- The option `native` passes a mapping of HiGHS option names to values unchanged, for example `{"native": {"ipm_optimality_tolerance": 1e-6}}`. A name HiGHS rejects raises `ValueError`, and so does a name another option also sets. Gurobi, Mosek and GAMS raise `ValueError` for `native`.
+
+### Fixed
+
+- The first solve with `method="hipo"` accepts `threads` in a new process. `hipo_available` resets the HiGHS thread scheduler after its probe solve.
+
 ## 0.20261119.2 - 2026-11-19
 
 ### Added

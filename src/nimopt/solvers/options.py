@@ -68,6 +68,7 @@ OPTIONS = (
     Option(
         "separate_process", "bool", "whether the solver runs in a process of its own"
     ),
+    Option("native", "mapping", "options passed to the solver under its own names"),
 )
 
 BY_NAME = {option.name: option for option in OPTIONS}
@@ -102,6 +103,18 @@ def checked(options: Mapping[str, Any] | None) -> dict[str, Any]:
                 raise TypeError(
                     f"option {name!r} takes a number; got {type(value).__name__}"
                 )
+        elif option.kind == "mapping":
+            if not isinstance(value, Mapping):
+                raise TypeError(
+                    f"option {name!r} takes a mapping of option names to values; "
+                    f"got {type(value).__name__}"
+                )
+            keys = [key for key in value if not isinstance(key, str)]
+            if keys:
+                raise TypeError(
+                    f"option {name!r} takes a mapping with str keys; got key "
+                    f"{keys[0]!r}"
+                )
         elif value not in option.choices:
             raise ValueError(
                 f"option {name!r} takes one of {option.choices}; got {value!r}"
@@ -120,10 +133,13 @@ def translated(
     `names` maps every option to the solver's name for it, or to None where
     the solver has no such option. `values` maps the choices of an option whose
     values the solver writes differently. A choice absent from that map is one
-    the solver lacks. An option whose name is None raises ValueError. A choice
-    absent from `values` raises ValueError.
+    the solver lacks. The entries of a mapping option are added under their own
+    names. An option whose name is None raises ValueError. A choice absent from
+    `values` raises ValueError. An entry of a mapping option at a name another
+    option sets raises ValueError.
     """
     held = {}
+    passed: dict[str, Any] = {}
     for name, value in checked(options).items():
         native = names[name]
         if native is None:
@@ -131,6 +147,9 @@ def translated(
                 f"{solver} has no option {name!r}; remove it or solve with "
                 f"another solver"
             )
+        if BY_NAME[name].kind == "mapping":
+            passed.update(value)
+            continue
         own = values.get(name)
         if own is not None and value not in own:
             raise ValueError(
@@ -138,4 +157,10 @@ def translated(
                 f"{tuple(own)}"
             )
         held[native] = value if own is None else own[value]
-    return held
+    repeated = sorted(set(passed) & set(held))
+    if repeated:
+        raise ValueError(
+            f"{solver} option {repeated[0]!r} is set by 'native' and by another "
+            f"option; set it once"
+        )
+    return held | passed

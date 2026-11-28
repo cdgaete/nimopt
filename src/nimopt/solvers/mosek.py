@@ -100,6 +100,7 @@ OPTION_NAMES = {
     "crossover": "intpnt_basis",
     "pdlp_tol": None,
     "separate_process": None,
+    "native": None,
 }
 
 OPTION_VALUES = {
