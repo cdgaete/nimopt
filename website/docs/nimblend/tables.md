@@ -138,7 +138,7 @@ datetime64[s] timedelta64[D]
 
 ## `digest`
 
-`digest(tables)` returns the SHA-256 hex digest of a mapping of long tables. The input bytes are, in order: a number that identifies the encoding, then each table in ascending name order with its name, its column count and its entry count, then each column in column order with its name, a type tag and its values.
+`digest(tables, document=None)` returns the SHA-256 hex digest of a mapping of long tables, and of a document when one is given. The input bytes of the tables are, in order: a number that identifies the encoding, then each table in ascending name order with its name, its column count and its entry count, then each column in column order with its name, a type tag and its values.
 
 | Column dtype | Type tag | Values |
 | --- | --- | --- |
@@ -167,3 +167,91 @@ TypeError: field 'member' of table 'r' has dtype object; pass a field of integer
 
 </details>
 <!-- /output -->
+
+`document` is a JSON-compatible mapping or `None`. Its text is the canonical JSON of the mapping: `json.dumps` with `sort_keys=True`, `separators=(",", ":")`, `allow_nan=True` and `ensure_ascii=False`, with each numpy scalar replaced by its Python value, a float zero written `0.0` and a tuple written as a list. With a document, `text` is that JSON, and the result is `sha256(text + digest(tables))` in hexadecimal. Without a document, the result is the digest of the tables alone.
+
+```python
+import numpy as np
+import nimblend as nb
+
+tables = {"r": {"member": np.array(["DE", "FR"])}}
+print(nb.digest(tables, document={"name": "m", "bounds": (0, 10)}))
+print(nb.digest(tables, document={"bounds": [0, 10], "name": "m"}))
+print(nb.digest(tables, document={"name": "m", "bounds": (np.int64(0), 10)}))
+print(nb.digest(tables, document={"x": -0.0}) == nb.digest(tables, document={"x": 0.0}))
+```
+
+<!-- output -->
+<details open>
+<summary>Output</summary>
+
+```text
+0ae44df782f01b8f929acdd189f977aef20a669e07cdf7d84428ab4e7e897976
+0ae44df782f01b8f929acdd189f977aef20a669e07cdf7d84428ab4e7e897976
+0ae44df782f01b8f929acdd189f977aef20a669e07cdf7d84428ab4e7e897976
+True
+```
+
+</details>
+<!-- /output -->
+
+A `document` that is not a mapping raises `TypeError`.
+
+```python raises=TypeError
+import numpy as np
+import nimblend as nb
+
+nb.digest({"r": {"member": np.array(["DE", "FR"])}}, document=[1, 2])
+```
+
+<!-- output -->
+<details open>
+<summary>Raises TypeError</summary>
+
+```text
+TypeError: document is of type list; pass a mapping or None
+```
+
+</details>
+<!-- /output -->
+
+A key of a document that is not a string raises `TypeError`.
+
+```python raises=TypeError
+import numpy as np
+import nimblend as nb
+
+nb.digest({"r": {"member": np.array(["DE"])}}, document={1: "a"})
+```
+
+<!-- output -->
+<details open>
+<summary>Raises TypeError</summary>
+
+```text
+TypeError: document key 1 is not a string; pass a key of type str
+```
+
+</details>
+<!-- /output -->
+
+A value of a document that `json.dumps` does not write raises `TypeError`.
+
+```python raises=TypeError
+import numpy as np
+import nimblend as nb
+
+nb.digest({"r": {"member": np.array(["DE"])}}, document={"members": {"DE"}})
+```
+
+<!-- output -->
+<details open>
+<summary>Raises TypeError</summary>
+
+```text
+TypeError: document value of type set is not JSON-compatible; pass a value json.dumps writes
+```
+
+</details>
+<!-- /output -->
+

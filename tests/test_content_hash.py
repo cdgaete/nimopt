@@ -5,7 +5,7 @@ import pytest
 
 import nimopt as no
 from nimopt import Model, Param, Set, Sum
-from nimopt.models import transport
+from nimopt.models import fleet, transport
 
 
 def model(**changes):
@@ -54,6 +54,18 @@ def test_the_name_does_not_change_the_hash():
     text = no.dumps(model(), inline=True)
     renamed = re.sub(r"(?m)^name: .*$", "name: other", text)
     assert no.content_hash(no.loads(renamed)) == no.content_hash(model())
+
+
+def test_two_worked_models_keep_the_hash_value():
+    assert (
+        no.content_hash(model())
+        == "a823c7306e38ffc3cd0f924fe033bda40f1ce298371ad3f457c6082956c4eddf"
+    )
+    built = fleet.definition().build(fleet.data())
+    assert (
+        no.content_hash(built)
+        == "8c49046d72284ed3083caf8617bc7bff852883b1624ce4c3245afaf16e7f16d8"
+    )
 
 
 def test_one_parameter_value_changes_the_hash():

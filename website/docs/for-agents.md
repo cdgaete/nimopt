@@ -165,6 +165,9 @@ beside it.
 | `ValueError` | label columns have lengths {'t': 2} and the value column has length 1; pass columns of equal length | [/nimblend/arrays](/nimblend/arrays) |
 | `ValueError` | 3 member(s) numbered from 4 end at position 6, and dimension 'k' has extent 6; pass a smaller start or a larger coord | [/nimblend/domains](/nimblend/domains) |
 | `ValueError` | a domain of 3 member(s) requires values of shape (3,); got shape (2,) | [/nimblend/domains](/nimblend/domains) |
+| `TypeError` | document is of type list; pass a mapping or None | [/nimblend/tables](/nimblend/tables) |
+| `TypeError` | document key 1 is not a string; pass a key of type str | [/nimblend/tables](/nimblend/tables) |
+| `TypeError` | document value of type set is not JSON-compatible; pass a value json.dumps writes | [/nimblend/tables](/nimblend/tables) |
 | `TypeError` | field 'member' of table 'r' has dtype object; pass a field of integer, float, bool, unicode, datetime64 or timedelta64 | [/nimblend/tables](/nimblend/tables) |
 | `ValueError` | constraint 'supply' has free dimensions ('P',); its right-hand side 'demand' is over ('W',) | [/reference/constraint](/reference/constraint) [/tutorial/constraints](/tutorial/constraints) |
 | `ValueError` | data does not cover ['S']; add an entry for each | [/reference/definition](/reference/definition) |
