@@ -46,15 +46,23 @@ on_path = pytest.mark.skipif(
     not gams.installed(), reason="the gams adapter needs GAMS on PATH"
 )
 
+RUNS_IN_PROCESS = _runs({})
+RUNS_SEPARATE = _runs(SEPARATE)
+
 in_process = pytest.mark.skipif(
-    not _runs({}),
+    not RUNS_IN_PROCESS,
     reason="CPLEX does not run in this process: no GAMS license for CPLEX, or a "
     "C++ runtime older than the one CPLEX requires",
 )
 
 separate = pytest.mark.skipif(
-    not _runs(SEPARATE),
+    not RUNS_SEPARATE,
     reason="CPLEX does not run in a separate process: no GAMS license for CPLEX",
+)
+
+licensed = pytest.mark.skipif(
+    not (RUNS_IN_PROCESS or RUNS_SEPARATE),
+    reason="CPLEX runs in no mode: no GAMS license for CPLEX",
 )
 
 MODES = [
@@ -216,13 +224,15 @@ def test_an_adapter_without_a_separate_process_rejects_the_option():
 
 
 @on_path
+@licensed
 @pytest.mark.parametrize(
     ("mode", "action"),
     [({}, "separate_process=True"), (SEPARATE, "run `gams` in a terminal")],
 )
 def test_a_failed_solver_call_names_the_action_for_its_mode(monkeypatch, mode, action):
     # GEV returns nonzero where it does not call CPLEX; in this process the
-    # cause is often a C++ runtime older than the one CPLEX requires
+    # cause is often a C++ runtime older than the one CPLEX requires. An
+    # expired license stops GAMS before the call, so the test needs a license
     library = gams._library(gams.system_directory())
     monkeypatch.setattr(library, "gevCallSolver", lambda *arguments: 1)
     with pytest.raises(RuntimeError, match=action):
