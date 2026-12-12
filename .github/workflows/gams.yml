@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 env:
-  GAMS: https://d37drm4t2jghv5.cloudfront.net/distributions/54.6.0
+  GAMS: https://d37drm4t2jghv5.cloudfront.net/distributions/55.1.0
 
 jobs:
   test:
@@ -39,13 +39,13 @@ jobs:
           curl -sfL -o gams.exe "$GAMS/linux/linux_x64_64_sfx.exe"
           chmod +x gams.exe
           ./gams.exe > /dev/null
-          echo "$RUNNER_TEMP/gams54.6_linux_x64_64_sfx" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/gams55.1_linux_x64_64_sfx" >> "$GITHUB_PATH"
 
       - name: GAMS with its demo license, macOS
         if: runner.os == 'macOS'
         working-directory: ${{ runner.temp }}
         run: |
-          curl -sfL -o gams.pkg "$GAMS/macosx_arm64/GAMS54.6.0.pkg"
+          curl -sfL -o gams.pkg "$GAMS/macosx_arm64/GAMS55.1.0.pkg"
           sudo installer -pkg gams.pkg -target /
           echo "/Library/Frameworks/GAMS.framework/Resources" >> "$GITHUB_PATH"
 
@@ -54,8 +54,8 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri "$env:GAMS/windows/windows_x64_64.exe" -OutFile "$env:RUNNER_TEMP\gams.exe"
-          Start-Process -Wait -FilePath "$env:RUNNER_TEMP\gams.exe" -ArgumentList "/SP-", "/VERYSILENT", "/NORESTART", "/currentUser", "/noIcons", "/desktopIcons=no", "/DIR=C:\GAMS\54"
-          "C:\GAMS\54" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          Start-Process -Wait -FilePath "$env:RUNNER_TEMP\gams.exe" -ArgumentList "/SP-", "/VERYSILENT", "/NORESTART", "/currentUser", "/noIcons", "/desktopIcons=no", "/DIR=C:\GAMS\55"
+          "C:\GAMS\55" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: the GAMS license and release
         shell: bash
