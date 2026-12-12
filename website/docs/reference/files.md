@@ -50,6 +50,15 @@ name is a Python identifier other than `Sum`. A dimension listed in
 `parameters`, in a variable's `sets`, or in a list of set names is a set or an
 alias. An alias is declared after its base set.
 
+A `subset=` or an `over=` domain with no name is written as a parameter that
+the writer generates: `<variable>__subset` for a variable and
+`<constraint>__over` for a constraint, over the sets of the domain's
+dimensions, with the value `1.0` at each coordinate of the domain. These
+parameters follow the declared ones under `parameters`, and their values are
+written beside the other data. Reading the file declares the parameter, and the
+slot reads that parameter. A generated name that the model already declares
+raises `ValueError`.
+
 The expressions are written as they are typed in Python and are read back
 through the same operators. The file is a fixed point: reading it and writing
 it again gives the same text.
@@ -199,7 +208,8 @@ reports the first and the last member of that range. A `NaT` member raises
 
 | Written | Reason |
 | --- | --- |
-| a model whose `subset`, `where` or `over` is a domain with no name | declare the members as a parameter |
+| a model whose `where` is a domain with no name | declare the members as a parameter |
+| a model that declares the name a `subset=` or an `over=` domain generates | rename the declaration |
 | two parameter objects or two set objects sharing a name in one model | the file keys a symbol by name |
 | a symbol whose name is not an identifier, or is `Sum` | the expression syntax cannot address it |
 | an array of object dtype | the container would pickle it |

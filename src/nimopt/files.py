@@ -8,6 +8,7 @@ import nimblend as nb
 import numpy as np
 import numpy.typing as npt
 import yaml
+from nimblend import Domain
 
 from nimopt.definition import Definition
 from nimopt.model import Model
@@ -299,9 +300,18 @@ def written_version(version: Any) -> int:
     return int(version)
 
 
-def _domain(held: Any, owner: str, slot: str) -> Any:
+def _domain(held: Any, owner: str, slot: str, parameter: Param | None = None) -> Any:
+    """Return a condition as a file writes it, or None where there is none.
+
+    A parameter returns its name and a tuple of sets returns their names. A
+    domain returns the name of `parameter`, the generated parameter that
+    declares the coordinates of that domain. Raises ValueError for a domain
+    where `parameter` is None.
+    """
     if held is None:
         return None
+    if parameter is not None and isinstance(held, Domain):
+        return parameter.name
     name = named_condition(held, owner, slot)
     if isinstance(name, str):
         return name
@@ -314,8 +324,88 @@ def _bound(bound: Any, default: float) -> str | float | None:
     return None if float(bound) == default else float(bound)
 
 
+def _generated_name(owner: str, slot: str) -> str:
+    """Return the name of the parameter an unnamed domain generates."""
+    return f"{owner}__{slot}"
+
+
+def _dimensions_of(model: Model, parameters: Iterable[Param]) -> dict[str, Any]:
+    """Return each set and each alias a model declares, by name."""
+    out: dict[str, Any] = {}
+    for variable in model.variables.values():
+        for dimension in variable.sets:
+            out.setdefault(dimension.name, dimension)
+    for parameter in parameters:
+        for dimension in parameter.sets:
+            out.setdefault(dimension.name, dimension)
+    return out
+
+
+def _conditions(
+    model: Model, skip: frozenset[str], parameters: Sequence[Param]
+) -> dict[str, Param]:
+    """Return the parameters that name a model's unnamed conditions, by name.
+
+    A variable whose `subset=` is a domain with no name generates the parameter
+    `<variable>__subset`, and a constraint whose `over=` is one generates
+    `<constraint>__over`. The parameter is over the sets of the domain's
+    dimensions, and holds 1.0 at each coordinate of the domain. The variables
+    come first in declaration order, and the constraints after them.
+
+    A slot that holds a parameter named as the slot would generate it returns
+    that parameter. A model loaded from a file declares such a parameter, and
+    returns it here as well. Names in `skip` are not read. Raises ValueError
+    where the model declares the name a domain with no name generates, and for
+    a dimension of a domain that the model declares no set of.
+    """
+    declared: set[str] | None = None
+    dimensions: dict[str, Any] | None = None
+    out: dict[str, Param] = {}
+    for kind, owners, slot in (
+        ("variable", model.variables, "subset"),
+        ("constraint", model.constraints, "over"),
+    ):
+        for name, owner in owners.items():
+            if name in skip:
+                continue
+            given = getattr(owner, slot)
+            generated = _generated_name(name, slot)
+            if isinstance(given, Param):
+                if given.name == generated:
+                    out[generated] = given
+                continue
+            if not isinstance(given, Domain):
+                continue
+            what = f"{kind} {name!r}"
+            if declared is None:
+                declared = model._declared_names()
+            if generated in declared:
+                raise ValueError(
+                    f"the model declares {generated!r}, the parameter {what} "
+                    f"generates for its {slot}= domain; rename the declaration"
+                )
+            if dimensions is None:
+                dimensions = _dimensions_of(model, parameters)
+            try:
+                sets = tuple(dimensions[dim] for dim in given.dims)
+            except KeyError as missing:
+                raise ValueError(
+                    f"{what} gives {slot}= a domain over the dimension "
+                    f"{missing.args[0]!r}, and the model declares no set of that "
+                    f"name; declare the set"
+                ) from None
+            values = np.ones(given.size, dtype=np.float64)
+            out[generated] = Param.from_array(generated, sets, given.array(values))
+    return out
+
+
 def _parts(held: Any, version: int = VERSION) -> tuple[Any, ...]:
-    """Return the sets, aliases, parameters, variables, constraints, objective.
+    """Return the parts of a file, and the parameters of the unnamed domains.
+
+    The parts are the sets, aliases, parameters, variables, constraints and
+    objective, and the last item maps the name of each generated parameter to
+    the parameter. The generated parameters are those of `_conditions`, and
+    they follow the parameters the model declares.
 
     Version 4 and version 5 omit what a model's piecewise declarations
     generated, and read the parameters of the declarations. Version 3
@@ -340,11 +430,17 @@ def _parts(held: Any, version: int = VERSION) -> tuple[Any, ...]:
             tuple(held.variables.values()),
             constraints,
             held.objective,
+            {},
         )
     if isinstance(held, Model):
         declared = version >= 4
         skip = held._generated() if declared else frozenset()
-        parameters = held._parameters(as_declared=declared)
+        walked = held._parameters(as_declared=declared)
+        generated = _conditions(held, skip, walked)
+        parameters = (
+            *(p for p in walked if p.name not in generated),
+            *generated.values(),
+        )
         constraints = [
             (name, c.relation, c.where, c.over)
             for name, c in held.constraints.items()
@@ -358,6 +454,7 @@ def _parts(held: Any, version: int = VERSION) -> tuple[Any, ...]:
             tuple(v for name, v in held.variables.items() if name not in skip),
             constraints,
             held.objective,
+            generated,
         )
     raise TypeError(
         f"a file contains a definition or a model; got {type(held).__name__}"
@@ -422,7 +519,7 @@ def structure(held: Any, version: int = VERSION) -> dict[str, Any]:
     Raises ValueError for a version other than 3, 4 and 5.
     """
     version = written_version(version)
-    parts = _parts(held, version)
+    *parts, generated = _parts(held, version)
     sets, aliases, parameters, variables, constraints, objective = parts
     symbols = (
         ("set", {s.name for s in sets}),
@@ -448,7 +545,15 @@ def structure(held: Any, version: int = VERSION) -> dict[str, Any]:
     for v in variables:
         entry = {"sets": list(v.dims)}
         for slot, value in (
-            ("subset", _domain(v.subset, f"variable {v.name!r}", "subset=")),
+            (
+                "subset",
+                _domain(
+                    v.subset,
+                    f"variable {v.name!r}",
+                    "subset=",
+                    generated.get(_generated_name(v.name, "subset")),
+                ),
+            ),
             ("lower", _bound(v.lower, 0.0)),
             ("upper", _bound(v.upper, np.inf)),
         ):
@@ -461,7 +566,15 @@ def structure(held: Any, version: int = VERSION) -> dict[str, Any]:
         entry = {"relation": render(relation)}
         for slot, value in (
             ("where", _domain(where, f"constraint {name!r}", "where=")),
-            ("over", _domain(over, f"constraint {name!r}", "over=")),
+            (
+                "over",
+                _domain(
+                    over,
+                    f"constraint {name!r}",
+                    "over=",
+                    generated.get(_generated_name(name, "over")),
+                ),
+            ),
         ):
             if value is not None:
                 entry[slot] = value

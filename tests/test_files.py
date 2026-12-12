@@ -159,9 +159,9 @@ def test_a_model_over_a_domain_with_no_name_is_refused_by_name():
     with pytest.raises(ValueError, match="constraint 'cap'.*no name.*parameter"):
         dumps(m)
     n = Model("n")
-    n.var("y", (P,), subset=subset((P,), {"P": np.array(["a"])}))
-    with pytest.raises(ValueError, match="variable 'y'.*no name.*parameter"):
-        dumps(n)
+    y = n.var("y", (P,), subset=subset((P,), {"P": np.array(["a"])}))
+    assert y.dims == ("P",)
+    assert "parameters:\n  y__subset: [P]\n" in dumps(n)
 
 
 def test_a_model_whose_symbol_the_spelling_cannot_address_is_refused():
