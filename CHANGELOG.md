@@ -18,6 +18,8 @@ only correct defects of that release, from 0. The releases up to 0.4.1 follow
 
 ## Unreleased
 
+## 0.20261212.0 - 2026-12-12
+
 ### Added
 
 - A file writes a model whose variable's `subset=` or constraint's `over=` is a domain with no name, as the parameter `<variable>__subset` or `<constraint>__over` over that domain.
