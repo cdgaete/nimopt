@@ -5,7 +5,7 @@ description: The long table of an array, its npz and parquet forms, the time fie
 
 # nimblend tables
 
-A long table is a mapping of column names to one-dimensional arrays of one length. It is how an array leaves memory: one label column per dimension, in the order of the array's dimensions, followed by a `value` column.
+A long table is a mapping of column names to one-dimensional arrays of one length. The long table of an array has one label column per dimension, in the order of the array's dimensions, followed by a `value` column.
 
 ## `to_long`
 
@@ -106,9 +106,9 @@ pyarrow writes and reads the parquet files, and it is an extra of the package:
 pip install nimblend[parquet]
 ```
 
-A parquet path without pyarrow raises `ImportError`, and the message names the extra. The package imports pyarrow inside the parquet code paths alone: `import nimblend` imports no pyarrow.
+A parquet path without pyarrow raises `ImportError`, and the message contains the name of the extra. The package imports pyarrow inside the parquet code paths alone: `import nimblend` imports no pyarrow.
 
-Arrow stores a time field as a timestamp or a duration when its unit is `s`, `ms`, `us` or `ns`. A field of any other unit, such as `D`, `h` or `m`, is stored as int64. The field metadata `nimblend.dtype` records the numpy dtype of such a field, and `read_tables` converts the field back with it.
+Arrow stores a time field as a timestamp or a duration when its unit is `s`, `ms`, `us` or `ns`. A field of any other unit, such as `D`, `h` or `m`, is stored as int64. Every datetime64 and timedelta64 field has the field metadata `nimblend.dtype` with its numpy dtype, and `read_tables` converts the field back to that dtype.
 
 ```python
 import tempfile

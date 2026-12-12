@@ -306,7 +306,7 @@ each datetime coordinate in it.
 
 ## Data beside the file, for a large model
 
-`save` writes a model's file and its data as an `.npz` beside it, under the file's stem. The archive holds one long table per set and one per parameter: a set table is its `member` column, and a parameter table is its label columns and its `value` column. The file records the sidecar name. `load` reads both. The file records no path and no machine name.
+`save` writes a model's file and its data as an `.npz` beside it, under the file's stem. The archive contains one long table per set and one per parameter: a set table is its `member` column, and a parameter table is its label columns and its `value` column. The file records the sidecar name. `load` reads both. The file records no path and no machine name.
 
 ```python
 import tempfile
