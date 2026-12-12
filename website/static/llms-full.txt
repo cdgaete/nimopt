@@ -53,7 +53,7 @@ members through `array(values)` and `identity(into, coord, start)`.
 | From | Names |
 | --- | --- |
 | `nimopt` | `COLUMN`, `ROW`, `Absence`, `Alias`, `Assembled`, `Coefficient`, `Constraint`, `Definition`, `Diagnosis`, `Explanation`, `Expression`, `Model`, `Option`, `Param`, `Piecewise`, `Relation`, `Row`, `Session`, `Set`, `Solution`, `Sum`, `Term`, `Variable`, `available`, `capabilities`, `dumps`, `load`, `loads`, `options`, `product`, `save`, `subset`, `subset_of` |
-| `nimblend` | `Array`, `DenseArray`, `Domain`, `EntryBuffer`, `SparseArray`, `combined_dims`, `from_long`, `from_dense`, `is_canonical`, `sum_arrays`, `sum_to_dense`, `StoredCoord`, `ProductCoord`, `SubsetCoord` |
+| `nimblend` | `Array`, `DenseArray`, `Domain`, `EntryBuffer`, `SparseArray`, `combined_dims`, `digest`, `from_long`, `from_dense`, `is_canonical`, `read_tables`, `sum_arrays`, `sum_to_dense`, `to_long`, `write_tables`, `StoredCoord`, `ProductCoord`, `SubsetCoord` |
 
 **A coefficient composes.** A coefficient is a parameter read at its sets
 or an arithmetic combination of such readings: `price[G, T] / eta[G, T]` is
@@ -159,6 +159,7 @@ beside it.
 | `ValueError` | label columns have lengths {'t': 2} and the value column has length 1; pass columns of equal length | [/nimblend/arrays](/nimblend/arrays) |
 | `ValueError` | 3 member(s) numbered from 4 end at position 6, and dimension 'k' has extent 6; pass a smaller start or a larger coord | [/nimblend/domains](/nimblend/domains) |
 | `ValueError` | a domain of 3 member(s) requires values of shape (3,); got shape (2,) | [/nimblend/domains](/nimblend/domains) |
+| `TypeError` | field 'member' of table 'r' has dtype object; pass a field of integer, float, bool, unicode, datetime64 or timedelta64 | [/nimblend/tables](/nimblend/tables) |
 | `ValueError` | constraint 'supply' has free dimensions ('P',); its right-hand side 'demand' is over ('W',) | [/reference/constraint](/reference/constraint) [/tutorial/constraints](/tutorial/constraints) |
 | `ValueError` | data does not cover ['S']; add an entry for each | [/reference/definition](/reference/definition) |
 | `ValueError` | parameter 'S' is already declared as a set; declare another name | [/reference/definition](/reference/definition) |
@@ -1374,24 +1375,17 @@ ValueError: term 'x' already sums over ['T']; sum over each dimension once
 
 | Function | Does |
 | --- | --- |
-| `dumps(what, inline=False, instructions=False, version=4)` | returns the text of a definition's file, or of a model's file; a model's data is included with `inline=True` alone; a definition with `inline=True` raises `ValueError` |
+| `dumps(what, inline=False, instructions=False, version=5)` | returns the text of a definition's file, or of a model's file; a model's data is included with `inline=True` alone; a definition with `inline=True` raises `ValueError` |
 | `load(path, data=None)` | reads a file; returns a `Definition`, or a `Model` where the file contains data or `data=` gives it |
 | `loads(text, data=None)` | the same over text; a sidecar name in text raises `ValueError`. Text has no directory |
-| `save(what, path, inline=False, instructions=False, version=4)` | writes a definition's file, or a model's with an `.npz` beside it, or one file with an inline block when `inline=True`; `instructions=True` writes the comment block that describes the format at the top of the file; `version` is `4` or `3` |
+| `save(what, path, inline=False, instructions=False, version=5, data_format="npz")` | writes a definition's file, or a model's with its data beside it, or one file with an inline block when `inline=True`; `data_format` is `"npz"` for one archive or `"parquet"` for a directory of parquet files; `instructions=True` writes the comment block that describes the format at the top of the file; `version` is `5`, `4` or `3` |
 
-`data=` is the mapping `build` takes or the path of an `.npz`. A file that
-contains data and a `data=` together raises `ValueError`.
+`data=` is the mapping `build` takes, the path of an `.npz` archive, or the path of a directory of parquet tables. A file that contains data and a `data=` together raises `ValueError`.
 
 `dumps` returns the text `save` writes, without a sidecar line. Only `save`
 writes a sidecar and the line that identifies it.
 
-`version=4` writes each piecewise declaration under `piecewise`, and omits
-the sets, parameters, variables and constraints it generated. `version=3`
-writes a model's generated declarations as ordinary declarations, and omits
-the piecewise declarations and any parameter only they read. A model loaded
-from that file contains the same rows and no piecewise declaration. A
-definition with a piecewise declaration raises `ValueError` at version 3. Any
-other version raises `ValueError`.
+`version=5` writes each set and each parameter of a model as a long table in an `.npz` archive, or in a directory of parquet files under `data_format="parquet"`. `version=5` also writes each piecewise declaration under `piecewise`, and omits the sets, parameters, variables and constraints the declaration generated. `version=4` writes the same structure and stores the data as a list, a dense grid or a structured table. `version=3` writes a model's generated declarations as ordinary declarations, and omits the piecewise declarations and any parameter only they read. A model loaded from that file contains the same rows and no piecewise declaration. A definition with a piecewise declaration raises `ValueError` at version 3. Any other version raises `ValueError`.
 
 With `instructions=True`, every writer puts a fixed comment block at the top
 of the text. The block describes the format: the keys and their order, the
@@ -1405,16 +1399,16 @@ load to the same model.
 
 | Key | Contains |
 | --- | --- |
-| `version` | `4`, or `3` where the caller asks for it; files of version `2` and `3` also load; any other value raises `ValueError` and reports the versions this reader accepts |
+| `version` | `5`, or `4` and `3` where the caller asks for one of them; files of version `2`, `3` and `4` also load; any other value raises `ValueError` and reports the versions this reader accepts |
 | `name`, `sense` | the model's |
 | `sets` | a list of names |
 | `aliases` | each alias to its base set; absent where the model declares none |
 | `parameters` | each name to its dimensions |
 | `variables` | each name to `sets`, and to `subset`, `lower`, `upper`, `integer` where they differ from no subset, `0`, infinity and `false` |
 | `constraints` | each name to `relation`, and to `where` or `over` where given |
-| `piecewise` | each name to `x`, `x_points`, `y`, `y_points`, `sign`, `method`, and to `active`, `relaxed` and `where` where given; version 4 only; absent where the model declares none |
+| `piecewise` | each name to `x`, `x_points`, `y`, `y_points`, `sign`, `method`, and to `active`, `relaxed` and `where` where given; version 4 and version 5 only; absent where the model declares none |
 | `objective` | the objective expression; absent where the model declares none |
-| `data` | an inline mapping, or the name of an `.npz` beside the file |
+| `data` | an inline mapping, the name of an `.npz` archive beside the file, or the name of a directory of parquet tables beside the file |
 
 `subset`, `where` and `over` take a parameter's name, meaning the coordinates
 it contains, or a list of set names, meaning their full product. A symbol's
@@ -1442,7 +1436,7 @@ print(dumps(loads(text)) == text)
 Output:
 
 ```text
-version: 4
+version: 5
 name: d
 sense: min
 sets: [S]
@@ -1479,7 +1473,16 @@ ValueError: variable 'x' contains the unknown key 'bound'; write only 'sets', 's
 
 ## Data
 
-The data in a file is the mapping `build` takes, in three shapes.
+The data in a file is the mapping `build` takes. Version 5 writes one long table per set and one per parameter.
+
+| Table | Columns |
+| --- | --- |
+| a set | `member` |
+| a parameter | one column per dimension, in the order the file declares them, then `value` |
+
+A parameter whose array covers its full product is a long table too: one row per coordinate, and not a grid. An `.npz` archive contains one structured array per table, written with `numpy.savez_compressed` and read with `allow_pickle=False`. A directory contains one `<name>.parquet` file per table, and reading or writing one requires the `parquet` extra: `pip install nimopt[parquet]`.
+
+Versions 3 and 4 write the data in three shapes of their own format.
 
 | Shape | Inline | In the `.npz` |
 | --- | --- | --- |
@@ -1488,10 +1491,7 @@ The data in a file is the mapping `build` takes, in three shapes.
 | a dense parameter | nested lists in row-major order | its grid |
 | a long parameter | `columns`, the dimensions then `value`, and `rows` | a structured array with one field per dimension and `value` |
 
-A parameter is written dense where its array covers its full product and
-long otherwise. The `.npz` is read with `allow_pickle=False`. An array of
-object dtype raises `ValueError` at save and reports the symbol: the
-container would pickle it, and the reader rejects a pickled array.
+A parameter is written dense where its array covers its full product and long otherwise. An array of object dtype raises `ValueError` at save and reports the symbol: the container would pickle it, and the reader rejects a pickled array. A table whose name is not a set or a parameter of the file raises `ValueError`, and so does a set table that has other columns than `member`.
 
 ```python raises=ValueError
 from nimopt import loads
@@ -3845,6 +3845,156 @@ those members, and a caller assembles no index matrix.
   constructors, and what an absence declaration means.
 - [Domains](/nimblend/domains): the coordinates an array has, the three ways a
   position is computed, and the buffer assembly writes into.
+- [Tables](/nimblend/tables): the long table of an array, the npz archive and the parquet directory it is written to, and the digest of a mapping of tables.
+
+---
+
+# /nimblend/tables
+
+# nimblend tables
+
+A long table is a mapping of column names to one-dimensional arrays of one length. It is how an array leaves memory: one label column per dimension, in the order of the array's dimensions, followed by a `value` column.
+
+## `to_long`
+
+`to_long(array)` returns the label column of each dimension and the value of each entry, in entry order. `from_long` reads the pair back.
+
+| Call | Returns |
+| --- | --- |
+| `to_long(array)` | the label columns and the values of `array` |
+
+`from_long(array.dims, array.coords, *to_long(array))` returns an array equal to `array`. An entry of the table is one entry of the array: an array over part of its product writes no entry for the coordinates it does not have.
+
+```python
+import numpy as np
+import nimblend as nb
+
+coords = {
+    "r": nb.StoredCoord(np.array(["DE", "FR"])),
+    "t": nb.StoredCoord(np.array([2030, 2040])),
+}
+arr = nb.from_long(
+    ("r", "t"),
+    coords,
+    {"r": np.array(["DE", "FR"]), "t": np.array([2030, 2040])},
+    np.array([5.0, 7.0]),
+)
+labels, values = nb.to_long(arr)
+print(sorted(labels), values.tolist())
+print(nb.from_long(arr.dims, arr.coords, labels, values).to_dense().tolist())
+```
+
+Output:
+
+```text
+['r', 't'] [5.0, 7.0]
+[[5.0, 0.0], [0.0, 7.0]]
+```
+
+## `write_tables` and `read_tables`
+
+`write_tables(path, tables)` writes a mapping of table names to long tables, and `read_tables(path)` returns every table of that file or directory.
+
+| Path | Written |
+| --- | --- |
+| one that ends in `.npz` | one archive, with one structured array per table |
+| any other | a directory, with one `<name>.parquet` file per table, under zstd compression |
+
+A directory that exists is replaced when it contains only parquet files, and `write_tables` raises `FileExistsError` for another entry. The directory is written beside the target under a temporary name and renamed into place, and a write that fails leaves the earlier directory in place. A table name contains letters, digits, `_`, `-` and `.` only; another name raises `ValueError`.
+
+```python
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import nimblend as nb
+
+tables = {
+    "r": {"member": np.array(["DE", "FR"])},
+    "cost": {"r": np.array(["DE", "FR"]), "value": np.array([5.0, 7.0])},
+}
+with tempfile.TemporaryDirectory() as held:
+    archive, folder = Path(held) / "m.npz", Path(held) / "m"
+    nb.write_tables(archive, tables)
+    nb.write_tables(folder, tables)
+    print(sorted(entry.name for entry in Path(held).iterdir()))
+    print(sorted(nb.read_tables(archive)))
+    print(nb.read_tables(archive)["cost"]["value"].tolist())
+    print(nb.digest(nb.read_tables(archive)) == nb.digest(nb.read_tables(folder)))
+```
+
+Output:
+
+```text
+['m', 'm.npz']
+['cost', 'r']
+[5.0, 7.0]
+True
+```
+
+A column of signed or unsigned integers, of float64, of bool, of unicode strings, of `datetime64` or of `timedelta64` is supported. An object column raises `TypeError`, and so does a column of another dtype. A column that is not one-dimensional, or of another length than the first column of its table, raises `ValueError`.
+
+`read_tables` returns an integer column as int64 and a string column as a numpy unicode array. A `datetime64` or `timedelta64` column keeps the unit it was written with.
+
+## Parquet
+
+pyarrow writes and reads the parquet files, and it is an extra of the package:
+
+```bash
+pip install nimblend[parquet]
+```
+
+A parquet path without pyarrow raises `ImportError`, and the message names the extra. The package imports pyarrow inside the parquet code paths alone: `import nimblend` imports no pyarrow.
+
+Arrow stores a time field as a timestamp or a duration when its unit is `s`, `ms`, `us` or `ns`. A field of any other unit, such as `D`, `h` or `m`, is stored as int64. The field metadata `nimblend.dtype` records the numpy dtype of such a field, and `read_tables` converts the field back with it.
+
+```python
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import nimblend as nb
+
+hours = np.array(["2030-01-01T00:00:00", "2030-01-01T01:00:00"], dtype="datetime64[s]")
+days = np.array([1, 2], dtype="timedelta64[D]")
+with tempfile.TemporaryDirectory() as held:
+    nb.write_tables(Path(held) / "m", {"T": {"member": hours}, "lead": {"value": days}})
+    back = nb.read_tables(Path(held) / "m")
+print(back["T"]["member"].dtype, back["lead"]["value"].dtype)
+```
+
+Output:
+
+```text
+datetime64[s] timedelta64[D]
+```
+
+## `digest`
+
+`digest(tables)` returns the SHA-256 hex digest of a mapping of long tables. The input bytes are, in order: a number that identifies the encoding, then each table in ascending name order with its name, its column count and its entry count, then each column in column order with its name, a type tag and its values.
+
+| Column dtype | Type tag | Values |
+| --- | --- | --- |
+| integer | `int` | int64, little-endian |
+| float | `float` | float64, little-endian, with `-0.0` written as `0.0` and every NaN written as one NaN |
+| bool | `bool` | one byte each |
+| unicode | `str` | per value, its UTF-8 byte count as uint64 and its UTF-8 bytes |
+| `datetime64`, `timedelta64` | `datetime64[<unit>]`, `timedelta64[<unit>]` | int64, little-endian |
+
+The digest therefore depends on neither the file a table was read from nor the itemsize of a unicode column: the npz form and the parquet form of one mapping give one digest. An object column raises `TypeError`.
+
+```python raises=TypeError
+import numpy as np
+import nimblend as nb
+
+nb.digest({"r": {"member": np.array(["a"], dtype=object)}})
+```
+
+Raises TypeError:
+
+```text
+TypeError: field 'member' of table 'r' has dtype object; pass a field of integer, float, bool, unicode, datetime64 or timedelta64
+```
 
 ---
 
@@ -6751,9 +6901,7 @@ has one row per segment of `b` and timestep.
 
 ## Saving a piecewise declaration
 
-A model file of version 4 contains the declaration under `piecewise`. The
-generated variables, constraints and parameters are not written. Loading
-the file generates them again.
+A model file of version 5 or version 4 contains the declaration under `piecewise`. The generated variables, constraints and parameters are not written. Loading the file generates them again.
 
 ```python
 from nimopt import Definition, Sum, dumps
@@ -6773,7 +6921,7 @@ print(dumps(d))
 Output:
 
 ```text
-version: 4
+version: 5
 name: curve
 sense: min
 sets: [G, B]
@@ -6876,7 +7024,7 @@ print(dumps(d))
 Output:
 
 ```text
-version: 4
+version: 5
 name: dispatch
 sense: min
 sets: [G, T]
@@ -7120,9 +7268,7 @@ each datetime coordinate in it.
 
 ## Data beside the file, for a large model
 
-`save` writes a model's file and its data as an `.npz` beside it, under the
-file's stem. The file records the sidecar name. `load` reads both. The file
-records no path and no machine name.
+`save` writes a model's file and its data as an `.npz` beside it, under the file's stem. The archive holds one long table per set and one per parameter: a set table is its `member` column, and a parameter table is its label columns and its `value` column. The file records the sidecar name. `load` reads both. The file records no path and no machine name.
 
 ```python
 import tempfile
@@ -7147,10 +7293,40 @@ data: storage.npz
 optimal
 ```
 
-A definition's file takes data from the caller instead: `load(path, data=...)`
-with the mapping `build` takes or the path of an `.npz`. A file that contains
-data and a `data=` together raises `ValueError`: one model takes one data
-source.
+A definition's file takes data from the caller instead: `load(path, data=...)` with the mapping `build` takes, the path of an `.npz` archive or the path of a parquet directory. A file that contains data and a `data=` together raises `ValueError`: one model takes one data source.
+
+## Parquet data
+
+`data_format="parquet"` writes the data as a directory of parquet files beside the file, and the file records the directory's name under `data`. Each set and each parameter is one `<name>.parquet` file, which DuckDB and pyarrow read without this package. Parquet is an extra:
+
+```bash
+pip install nimopt[parquet]
+```
+
+The path of the file must have a suffix: the directory takes that path without its suffix, and a path with no suffix would give the directory the path of the file itself. `save` raises `ValueError` for a path with no suffix, for a `data_format` other than `"npz"` and `"parquet"`, for `"parquet"` at version 3 or version 4, and for `"parquet"` with `inline=True` or a definition. A second save replaces the data: an archive is written over, and a directory is replaced when it contains only parquet files.
+
+```python
+import tempfile
+from pathlib import Path
+from nimopt import load, save
+from nimopt.models import storage
+
+m = storage.definition().build(storage.data())
+with tempfile.TemporaryDirectory() as held:
+    path = Path(held) / "storage.yaml"
+    save(m, path, data_format="parquet")
+    print(sorted(p.name for p in Path(held).iterdir()))
+    print(path.read_text().splitlines()[-1])
+    print(load(path).solve().status)
+```
+
+Output:
+
+```text
+['storage', 'storage.yaml']
+data: storage
+optimal
+```
 
 ## A file that describes its own format
 
@@ -7180,7 +7356,7 @@ Output:
 
 ```text
 # --- Reading this file --------------------------------------------------
-# A nimopt model file, format version 4. The keys are written in this
+# A nimopt model file, format version 5. The keys are written in this
 # order, and no other key is accepted: version, name, sense, sets,
 # aliases, parameters, variables, constraints, piecewise, objective,
 # data. Only version, name and sense are required.

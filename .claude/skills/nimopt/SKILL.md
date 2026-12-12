@@ -56,7 +56,7 @@ members through `array(values)` and `identity(into, coord, start)`.
 | From | Names |
 | --- | --- |
 | `nimopt` | `COLUMN`, `ROW`, `Absence`, `Alias`, `Assembled`, `Coefficient`, `Constraint`, `Definition`, `Diagnosis`, `Explanation`, `Expression`, `Model`, `Option`, `Param`, `Piecewise`, `Relation`, `Row`, `Session`, `Set`, `Solution`, `Sum`, `Term`, `Variable`, `available`, `capabilities`, `dumps`, `load`, `loads`, `options`, `product`, `save`, `subset`, `subset_of` |
-| `nimblend` | `Array`, `DenseArray`, `Domain`, `EntryBuffer`, `SparseArray`, `combined_dims`, `from_long`, `from_dense`, `is_canonical`, `sum_arrays`, `sum_to_dense`, `StoredCoord`, `ProductCoord`, `SubsetCoord` |
+| `nimblend` | `Array`, `DenseArray`, `Domain`, `EntryBuffer`, `SparseArray`, `combined_dims`, `digest`, `from_long`, `from_dense`, `is_canonical`, `read_tables`, `sum_arrays`, `sum_to_dense`, `to_long`, `write_tables`, `StoredCoord`, `ProductCoord`, `SubsetCoord` |
 <!-- /surface -->
 
 **A coefficient composes.** A coefficient is a parameter read at its sets
@@ -164,6 +164,7 @@ beside it.
 | `ValueError` | label columns have lengths {'t': 2} and the value column has length 1; pass columns of equal length | [/nimblend/arrays](/nimblend/arrays) |
 | `ValueError` | 3 member(s) numbered from 4 end at position 6, and dimension 'k' has extent 6; pass a smaller start or a larger coord | [/nimblend/domains](/nimblend/domains) |
 | `ValueError` | a domain of 3 member(s) requires values of shape (3,); got shape (2,) | [/nimblend/domains](/nimblend/domains) |
+| `TypeError` | field 'member' of table 'r' has dtype object; pass a field of integer, float, bool, unicode, datetime64 or timedelta64 | [/nimblend/tables](/nimblend/tables) |
 | `ValueError` | constraint 'supply' has free dimensions ('P',); its right-hand side 'demand' is over ('W',) | [/reference/constraint](/reference/constraint) [/tutorial/constraints](/tutorial/constraints) |
 | `ValueError` | data does not cover ['S']; add an entry for each | [/reference/definition](/reference/definition) |
 | `ValueError` | parameter 'S' is already declared as a set; declare another name | [/reference/definition](/reference/definition) |

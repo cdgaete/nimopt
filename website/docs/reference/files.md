@@ -9,24 +9,17 @@ description: The file a definition or a model writes, the meaning of each key, t
 
 | Function | Does |
 | --- | --- |
-| `dumps(what, inline=False, instructions=False, version=4)` | returns the text of a definition's file, or of a model's file; a model's data is included with `inline=True` alone; a definition with `inline=True` raises `ValueError` |
+| `dumps(what, inline=False, instructions=False, version=5)` | returns the text of a definition's file, or of a model's file; a model's data is included with `inline=True` alone; a definition with `inline=True` raises `ValueError` |
 | `load(path, data=None)` | reads a file; returns a `Definition`, or a `Model` where the file contains data or `data=` gives it |
 | `loads(text, data=None)` | the same over text; a sidecar name in text raises `ValueError`. Text has no directory |
-| `save(what, path, inline=False, instructions=False, version=4)` | writes a definition's file, or a model's with an `.npz` beside it, or one file with an inline block when `inline=True`; `instructions=True` writes the comment block that describes the format at the top of the file; `version` is `4` or `3` |
+| `save(what, path, inline=False, instructions=False, version=5, data_format="npz")` | writes a definition's file, or a model's with its data beside it, or one file with an inline block when `inline=True`; `data_format` is `"npz"` for one archive or `"parquet"` for a directory of parquet files; `instructions=True` writes the comment block that describes the format at the top of the file; `version` is `5`, `4` or `3` |
 
-`data=` is the mapping `build` takes or the path of an `.npz`. A file that
-contains data and a `data=` together raises `ValueError`.
+`data=` is the mapping `build` takes, the path of an `.npz` archive, or the path of a directory of parquet tables. A file that contains data and a `data=` together raises `ValueError`.
 
 `dumps` returns the text `save` writes, without a sidecar line. Only `save`
 writes a sidecar and the line that identifies it.
 
-`version=4` writes each piecewise declaration under `piecewise`, and omits
-the sets, parameters, variables and constraints it generated. `version=3`
-writes a model's generated declarations as ordinary declarations, and omits
-the piecewise declarations and any parameter only they read. A model loaded
-from that file contains the same rows and no piecewise declaration. A
-definition with a piecewise declaration raises `ValueError` at version 3. Any
-other version raises `ValueError`.
+`version=5` writes each set and each parameter of a model as a long table in an `.npz` archive, or in a directory of parquet files under `data_format="parquet"`. `version=5` also writes each piecewise declaration under `piecewise`, and omits the sets, parameters, variables and constraints the declaration generated. `version=4` writes the same structure and stores the data as a list, a dense grid or a structured table. `version=3` writes a model's generated declarations as ordinary declarations, and omits the piecewise declarations and any parameter only they read. A model loaded from that file contains the same rows and no piecewise declaration. A definition with a piecewise declaration raises `ValueError` at version 3. Any other version raises `ValueError`.
 
 With `instructions=True`, every writer puts a fixed comment block at the top
 of the text. The block describes the format: the keys and their order, the
@@ -40,16 +33,16 @@ load to the same model.
 
 | Key | Contains |
 | --- | --- |
-| `version` | `4`, or `3` where the caller asks for it; files of version `2` and `3` also load; any other value raises `ValueError` and reports the versions this reader accepts |
+| `version` | `5`, or `4` and `3` where the caller asks for one of them; files of version `2`, `3` and `4` also load; any other value raises `ValueError` and reports the versions this reader accepts |
 | `name`, `sense` | the model's |
 | `sets` | a list of names |
 | `aliases` | each alias to its base set; absent where the model declares none |
 | `parameters` | each name to its dimensions |
 | `variables` | each name to `sets`, and to `subset`, `lower`, `upper`, `integer` where they differ from no subset, `0`, infinity and `false` |
 | `constraints` | each name to `relation`, and to `where` or `over` where given |
-| `piecewise` | each name to `x`, `x_points`, `y`, `y_points`, `sign`, `method`, and to `active`, `relaxed` and `where` where given; version 4 only; absent where the model declares none |
+| `piecewise` | each name to `x`, `x_points`, `y`, `y_points`, `sign`, `method`, and to `active`, `relaxed` and `where` where given; version 4 and version 5 only; absent where the model declares none |
 | `objective` | the objective expression; absent where the model declares none |
-| `data` | an inline mapping, or the name of an `.npz` beside the file |
+| `data` | an inline mapping, the name of an `.npz` archive beside the file, or the name of a directory of parquet tables beside the file |
 
 `subset`, `where` and `over` take a parameter's name, meaning the coordinates
 it contains, or a list of set names, meaning their full product. A symbol's
@@ -79,7 +72,7 @@ print(dumps(loads(text)) == text)
 <summary>Output</summary>
 
 ```text
-version: 4
+version: 5
 name: d
 sense: min
 sets: [S]
@@ -124,7 +117,16 @@ ValueError: variable 'x' contains the unknown key 'bound'; write only 'sets', 's
 
 ## Data
 
-The data in a file is the mapping `build` takes, in three shapes.
+The data in a file is the mapping `build` takes. Version 5 writes one long table per set and one per parameter.
+
+| Table | Columns |
+| --- | --- |
+| a set | `member` |
+| a parameter | one column per dimension, in the order the file declares them, then `value` |
+
+A parameter whose array covers its full product is a long table too: one row per coordinate, and not a grid. An `.npz` archive contains one structured array per table, written with `numpy.savez_compressed` and read with `allow_pickle=False`. A directory contains one `<name>.parquet` file per table, and reading or writing one requires the `parquet` extra: `pip install nimopt[parquet]`.
+
+Versions 3 and 4 write the data in three shapes of their own format.
 
 | Shape | Inline | In the `.npz` |
 | --- | --- | --- |
@@ -133,10 +135,7 @@ The data in a file is the mapping `build` takes, in three shapes.
 | a dense parameter | nested lists in row-major order | its grid |
 | a long parameter | `columns`, the dimensions then `value`, and `rows` | a structured array with one field per dimension and `value` |
 
-A parameter is written dense where its array covers its full product and
-long otherwise. The `.npz` is read with `allow_pickle=False`. An array of
-object dtype raises `ValueError` at save and reports the symbol: the
-container would pickle it, and the reader rejects a pickled array.
+A parameter is written dense where its array covers its full product and long otherwise. An array of object dtype raises `ValueError` at save and reports the symbol: the container would pickle it, and the reader rejects a pickled array. A table whose name is not a set or a parameter of the file raises `ValueError`, and so does a set table that has other columns than `member`.
 
 ```python raises=ValueError
 from nimopt import loads

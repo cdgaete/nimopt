@@ -79,6 +79,14 @@ def test_a_timedelta_set_round_trips_through_both_formats(
     check(path, members, fixed)
 
 
+@pytest.mark.parametrize("unit", UNITS)
+def test_a_datetime_set_round_trips_through_parquet(tmp_path, unit):
+    members = stamps(unit)
+    path = tmp_path / "m.yaml"
+    save(model(members, False), path, data_format="parquet")
+    check(path, members, False)
+
+
 @pytest.mark.parametrize(
     ("unit", "written"),
     [
@@ -110,8 +118,8 @@ def test_an_inline_timedelta_set_is_written_as_its_dtype_and_its_counts():
     assert "members: [1, 2, 3]" in block
 
 
-def test_a_saved_file_declares_version_four():
-    assert "version: 4\n" in dumps(model(stamps("ns"), False))
+def test_a_saved_file_declares_version_five():
+    assert "version: 5\n" in dumps(model(stamps("ns"), False))
 
 
 VERSION_TWO = textwrap.dedent(

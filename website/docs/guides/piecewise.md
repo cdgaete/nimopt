@@ -391,9 +391,7 @@ has one row per segment of `b` and timestep.
 
 ## Saving a piecewise declaration
 
-A model file of version 4 contains the declaration under `piecewise`. The
-generated variables, constraints and parameters are not written. Loading
-the file generates them again.
+A model file of version 5 or version 4 contains the declaration under `piecewise`. The generated variables, constraints and parameters are not written. Loading the file generates them again.
 
 ```python
 from nimopt import Definition, Sum, dumps
@@ -415,7 +413,7 @@ print(dumps(d))
 <summary>Output</summary>
 
 ```text
-version: 4
+version: 5
 name: curve
 sense: min
 sets: [G, B]

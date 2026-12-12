@@ -29,7 +29,7 @@ print(dumps(d))
 <summary>Output</summary>
 
 ```text
-version: 4
+version: 5
 name: dispatch
 sense: min
 sets: [G, T]
@@ -306,9 +306,7 @@ each datetime coordinate in it.
 
 ## Data beside the file, for a large model
 
-`save` writes a model's file and its data as an `.npz` beside it, under the
-file's stem. The file records the sidecar name. `load` reads both. The file
-records no path and no machine name.
+`save` writes a model's file and its data as an `.npz` beside it, under the file's stem. The archive holds one long table per set and one per parameter: a set table is its `member` column, and a parameter table is its label columns and its `value` column. The file records the sidecar name. `load` reads both. The file records no path and no machine name.
 
 ```python
 import tempfile
@@ -338,10 +336,45 @@ optimal
 </details>
 <!-- /output -->
 
-A definition's file takes data from the caller instead: `load(path, data=...)`
-with the mapping `build` takes or the path of an `.npz`. A file that contains
-data and a `data=` together raises `ValueError`: one model takes one data
-source.
+A definition's file takes data from the caller instead: `load(path, data=...)` with the mapping `build` takes, the path of an `.npz` archive or the path of a parquet directory. A file that contains data and a `data=` together raises `ValueError`: one model takes one data source.
+
+## Parquet data
+
+`data_format="parquet"` writes the data as a directory of parquet files beside the file, and the file records the directory's name under `data`. Each set and each parameter is one `<name>.parquet` file, which DuckDB and pyarrow read without this package. Parquet is an extra:
+
+```bash
+pip install nimopt[parquet]
+```
+
+The path of the file must have a suffix: the directory takes that path without its suffix, and a path with no suffix would give the directory the path of the file itself. `save` raises `ValueError` for a path with no suffix, for a `data_format` other than `"npz"` and `"parquet"`, for `"parquet"` at version 3 or version 4, and for `"parquet"` with `inline=True` or a definition. A second save replaces the data: an archive is written over, and a directory is replaced when it contains only parquet files.
+
+```python
+import tempfile
+from pathlib import Path
+from nimopt import load, save
+from nimopt.models import storage
+
+m = storage.definition().build(storage.data())
+with tempfile.TemporaryDirectory() as held:
+    path = Path(held) / "storage.yaml"
+    save(m, path, data_format="parquet")
+    print(sorted(p.name for p in Path(held).iterdir()))
+    print(path.read_text().splitlines()[-1])
+    print(load(path).solve().status)
+```
+
+<!-- output -->
+<details open>
+<summary>Output</summary>
+
+```text
+['storage', 'storage.yaml']
+data: storage
+optimal
+```
+
+</details>
+<!-- /output -->
 
 ## A file that describes its own format
 
@@ -373,7 +406,7 @@ print(dumps(loads(text), instructions=True) == text)
 
 ```text
 # --- Reading this file --------------------------------------------------
-# A nimopt model file, format version 4. The keys are written in this
+# A nimopt model file, format version 5. The keys are written in this
 # order, and no other key is accepted: version, name, sense, sets,
 # aliases, parameters, variables, constraints, piecewise, objective,
 # data. Only version, name and sense are required.

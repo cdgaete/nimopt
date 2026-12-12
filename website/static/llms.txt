@@ -38,6 +38,7 @@
 - [nimblend arrays](/nimblend/arrays): The array contract, the two implementations behind it, and what an absence declaration means.
 - [nimblend domains](/nimblend/domains): The coordinates an array has, the three ways a position is computed, and the buffer assembly writes into.
 - [nimblend](/nimblend): A labeled sparse N-dimensional array library, and the layer nimopt's matrices are built on.
+- [nimblend tables](/nimblend/tables): The long table of an array, its npz and parquet forms, the time fields of a parquet file, and the digest of a mapping of tables.
 
 ## Explanation
 

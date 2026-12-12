@@ -2,6 +2,7 @@ import importlib
 import re
 import textwrap
 
+import nimblend as nb
 import numpy as np
 import pytest
 
@@ -21,6 +22,7 @@ from nimopt.files import (
     CONSTRAINT_KEYS,
     INSTRUCTIONS,
     INSTRUCTIONS_V3,
+    INSTRUCTIONS_V4,
     KEYS,
     PIECEWISE_KEYS,
     VARIABLE_KEYS,
@@ -37,7 +39,7 @@ def module(name):
 
 DISPATCH = textwrap.dedent(
     """\
-    version: 4
+    version: 5
     name: dispatch
     sense: min
     sets: [G, T]
@@ -132,7 +134,7 @@ def test_a_model_writes_its_structure_in_order_of_first_appearance():
     m.constraint("cap", Sum(P, cost[P] * x[P]) <= 3.0)
     assert dumps(m) == textwrap.dedent(
         """\
-        version: 4
+        version: 5
         name: m
         sense: max
         sets: [P]
@@ -230,6 +232,99 @@ def test_a_file_is_saved_and_loaded_as_a_definition(tmp_path):
     assert dumps(load(path)) == DISPATCH
 
 
+def transport_model():
+    """The worked transport model bound to its inputs."""
+    return worked_transport.definition().build(worked_transport.data())
+
+
+@pytest.mark.parametrize("form", ["npz", "parquet"])
+@pytest.mark.parametrize("name", MODELS)
+def test_every_worked_model_round_trips_in_both_forms(tmp_path, name, form):
+    module = importlib.import_module(f"nimopt.models.{name}")
+    model = module.definition().build(module.data())
+    save(model, tmp_path / "m.yaml", data_format=form)
+    assert "version: 5" in (tmp_path / "m.yaml").read_text()
+    assert (tmp_path / ("m.npz" if form == "npz" else "m")).exists()
+    assert load(tmp_path / "m.yaml").solve().objective == pytest.approx(
+        model.solve().objective, rel=1e-9
+    )
+
+
+def test_version_5_writes_each_set_and_parameter_as_a_long_table(tmp_path):
+    save(transport_model(), tmp_path / "m.yaml")
+    tables = nb.read_tables(tmp_path / "m.npz")
+    assert {name: list(t) for name, t in tables.items()} == {
+        "P": ["member"],
+        "W": ["member"],
+        "cost": ["P", "W", "value"],
+        "supply": ["P", "value"],
+        "demand": ["W", "value"],
+    }
+    # supply covers every plant: a long table, not a grid
+    assert tables["supply"]["value"].size == 4
+
+
+def test_a_version_4_file_loads_as_before(tmp_path):
+    model = worked_transport.definition().build(worked_transport.data())
+    save(model, tmp_path / "m.yaml", version=4)
+    assert load(tmp_path / "m.yaml").solve().objective == pytest.approx(
+        model.solve().objective, rel=1e-9
+    )
+
+
+def test_parquet_with_version_4_raises(tmp_path):
+    with pytest.raises(ValueError, match="data_format"):
+        save(transport_model(), tmp_path / "m.yaml", version=4, data_format="parquet")
+
+
+def test_an_unknown_data_format_raises(tmp_path):
+    with pytest.raises(ValueError, match="data_format"):
+        save(transport_model(), tmp_path / "m.yaml", data_format="csv")
+
+
+def test_parquet_needs_a_file_suffix(tmp_path):
+    with pytest.raises(ValueError, match="suffix"):
+        save(transport_model(), tmp_path / "m", data_format="parquet")
+
+
+@pytest.mark.parametrize("form", ["npz", "parquet"])
+def test_saving_twice_replaces_the_data(tmp_path, form):
+    data = worked_transport.data()
+    first = worked_transport.definition().build(data)
+    save(first, tmp_path / "m.yaml", data_format=form)
+    second = worked_transport.definition().build({**data, "demand": data["demand"] * 2})
+    save(second, tmp_path / "m.yaml", data_format=form)
+    assert load(tmp_path / "m.yaml").solve().objective == pytest.approx(
+        second.solve().objective, rel=1e-9
+    )
+
+
+def test_a_version_5_table_that_names_no_symbol_raises(tmp_path):
+    save(transport_model(), tmp_path / "m.yaml")
+    tables = nb.read_tables(tmp_path / "m.npz")
+    tables["extra"] = {"value": np.array([1.0])}
+    nb.write_tables(tmp_path / "m.npz", tables)
+    with pytest.raises(ValueError, match="the data contains the table 'extra'"):
+        load(tmp_path / "m.yaml")
+
+
+def test_a_version_5_set_table_of_other_columns_raises(tmp_path):
+    save(transport_model(), tmp_path / "m.yaml")
+    tables = nb.read_tables(tmp_path / "m.npz")
+    tables["P"] = {"value": np.array([1.0])}
+    nb.write_tables(tmp_path / "m.npz", tables)
+    with pytest.raises(ValueError, match="set 'P' is given columns"):
+        load(tmp_path / "m.yaml")
+
+
+def test_parquet_writes_no_data_file_for_a_definition_or_an_inline_model(tmp_path):
+    with pytest.raises(ValueError, match="data_format"):
+        save(transport_model(), tmp_path / "m.yaml", inline=True, data_format="parquet")
+    with pytest.raises(ValueError, match="data_format"):
+        save(worked_transport.definition(), tmp_path / "d.yaml", data_format="parquet")
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_a_definition_has_nothing_to_inline(tmp_path):
     with pytest.raises(ValueError, match="no data to inline"):
         save(dispatch(), tmp_path / "d.yaml", inline=True)
@@ -315,8 +410,10 @@ def test_a_model_saves_its_data_beside_the_file_and_loads_back(tmp_path):
 
 
 def test_the_sidecar_holds_the_three_shapes_under_the_symbols_names(tmp_path):
+    # version 4 writes a set as a list, a parameter over its full product as a
+    # dense grid, and one over less as a table of its dimensions and value
     m, inputs = built_transport()
-    save(m, tmp_path / "t.yaml")
+    save(m, tmp_path / "t.yaml", version=4)
     with np.load(tmp_path / "t.npz", allow_pickle=False) as held:
         assert set(held.files) == set(inputs)
         assert held["cost"].dtype.names == ("P", "W", "value")
@@ -437,7 +534,10 @@ def test_dumps_prefixes_the_block_where_instructions_is_asked():
     assert (
         yaml_text({"version": 2}, instructions=True) == INSTRUCTIONS_V3 + "version: 2\n"
     )
-    assert yaml_text({"version": 4}, instructions=True) == INSTRUCTIONS + "version: 4\n"
+    assert (
+        yaml_text({"version": 4}, instructions=True) == INSTRUCTIONS_V4 + "version: 4\n"
+    )
+    assert yaml_text({"version": 5}, instructions=True) == INSTRUCTIONS + "version: 5\n"
     assert yaml_text({"version": 2}) == "version: 2\n"
 
 
@@ -452,7 +552,7 @@ def test_a_model_writes_the_block_above_its_inline_data():
     text = dumps(m, inline=True, instructions=True)
     assert text == INSTRUCTIONS + dumps(m, inline=True)
     block, head, data = (
-        text.index(s) for s in ("Reading this file", "version: 4", "data:")
+        text.index(s) for s in ("Reading this file", "version: 5", "data:")
     )
     assert block < head < data
 
@@ -518,7 +618,7 @@ def test_an_unknown_key_is_written_as_text():
 
 CURVE = textwrap.dedent(
     """\
-    version: 4
+    version: 5
     name: curve
     sense: min
     sets: [G, T, B]
@@ -571,12 +671,12 @@ def test_an_active_expression_reads_back_to_the_same_file():
     assert dumps(loads(text)) == text
 
 
-def test_a_model_saves_its_piecewise_declaration_as_version_four(tmp_path):
+def test_a_model_saves_its_piecewise_declaration_as_version_five(tmp_path):
     from test_definition import curve, curve_data
 
     save(curve().build(curve_data()), tmp_path / "m.yaml")
     text = (tmp_path / "m.yaml").read_text()
-    assert text.startswith("version: 4\n")
+    assert text.startswith("version: 5\n")
     assert "  cost:\n    x: p[G, T]\n" in text
     assert "cost_" not in text
     back = load(tmp_path / "m.yaml")
@@ -628,15 +728,15 @@ def test_a_definition_with_a_piecewise_declaration_is_not_written_as_version_thr
 
 def test_a_definition_without_one_is_written_as_version_three():
     text = dumps(dispatch(), version=3)
-    assert text == DISPATCH.replace("version: 4\n", "version: 3\n")
+    assert text == DISPATCH.replace("version: 5\n", "version: 3\n")
     assert dumps(loads(text)) == DISPATCH
 
 
-@pytest.mark.parametrize("version", [2, 5, "4", True])
-def test_a_file_is_written_only_as_version_three_or_four(version):
+@pytest.mark.parametrize("version", [2, 6, "4", True])
+def test_a_file_is_written_only_as_version_three_four_or_five(version):
     with pytest.raises(
         ValueError,
-        match=re.escape(f"a file is written in version 3 or 4; got {version!r}"),
+        match=re.escape(f"a file is written in version 3, 4 or 5; got {version!r}"),
     ):
         dumps(dispatch(), version=version)
 
@@ -655,7 +755,7 @@ def test_a_version_three_file_with_piecewise_raises():
             "the file declares version 3 and contains piecewise; declare version 4"
         ),
     ):
-        loads(CURVE.replace("version: 4\n", "version: 3\n"))
+        loads(CURVE.replace("version: 5\n", "version: 3\n"))
 
 
 def test_an_unknown_key_in_a_piecewise_entry_raises():
@@ -706,7 +806,7 @@ def relaxed_curve_model():
     return m
 
 
-def test_a_relaxed_declaration_round_trips_as_version_four(tmp_path):
+def test_a_relaxed_declaration_round_trips_as_version_five(tmp_path):
     m = relaxed_curve_model()
     save(m, tmp_path / "m.yaml")
     assert "relaxed: true" in (tmp_path / "m.yaml").read_text()
@@ -722,7 +822,7 @@ def test_a_declaration_that_is_not_relaxed_writes_no_relaxed_key(tmp_path):
     assert "relaxed" not in (tmp_path / "m.yaml").read_text()
 
 
-def test_a_where_parameter_round_trips_as_version_four(tmp_path):
+def test_a_where_parameter_round_trips_as_version_five(tmp_path):
     from test_definition import split, split_data
 
     save(split().build(split_data()), tmp_path / "m.yaml")

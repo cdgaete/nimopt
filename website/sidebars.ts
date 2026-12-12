@@ -84,7 +84,12 @@ const sidebars: SidebarsConfig = {
     {
       type: "category",
       label: "nimblend",
-      items: ["nimblend/index", "nimblend/arrays", "nimblend/domains"],
+      items: [
+        "nimblend/index",
+        "nimblend/arrays",
+        "nimblend/domains",
+        "nimblend/tables",
+      ],
     },
     "for-agents",
   ],

@@ -40,3 +40,4 @@ those members, and a caller assembles no index matrix.
   constructors, and what an absence declaration means.
 - [Domains](/nimblend/domains): the coordinates an array has, the three ways a
   position is computed, and the buffer assembly writes into.
+- [Tables](/nimblend/tables): the long table of an array, the npz archive and the parquet directory it is written to, and the digest of a mapping of tables.

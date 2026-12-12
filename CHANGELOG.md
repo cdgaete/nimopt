@@ -20,7 +20,14 @@ only correct defects of that release, from 0. The releases up to 0.4.1 follow
 
 ### Added
 
+- File format version 5 stores a model's data as one long table per set and one per parameter, in an `.npz` archive or in a directory of parquet files. `save` writes version 5 by default.
+- `data_format` on `save` selects `"npz"` for one archive or `"parquet"` for a directory of parquet files beside the file. A path with no suffix, a `data_format` other than the two, and `"parquet"` at version 3 or version 4 raise `ValueError`.
+- The extra `parquet` installs `nimblend[parquet]` and its pyarrow. `pip install "nimopt[parquet]"` reads and writes the parquet form.
 - The option `native` passes a mapping of HiGHS option names to values unchanged, for example `{"native": {"ipm_optimality_tolerance": 1e-6}}`. A name HiGHS rejects raises `ValueError`, and so does a name another option also sets. Gurobi, Mosek and GAMS raise `ValueError` for `native`.
+
+### Changed
+
+- `save` and `dumps` write version 5 by default. A file of version 5 writes a parameter over the full product of its sets as a long table, and reads it back the same way.
 
 ### Fixed
 

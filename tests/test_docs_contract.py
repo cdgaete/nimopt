@@ -110,6 +110,10 @@ NIMBLEND_HOME = {
     "ProductCoord": "domains",
     "SubsetCoord": "domains",
     "EntryBuffer": "domains",
+    "to_long": "tables",
+    "write_tables": "tables",
+    "read_tables": "tables",
+    "digest": "tables",
 }
 
 
