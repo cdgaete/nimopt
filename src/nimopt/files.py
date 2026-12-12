@@ -1,5 +1,7 @@
 """A model as a file: its structure in YAML, and its data inline or beside it."""
 
+import hashlib
+import json
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -905,6 +907,46 @@ def _tables(model: Any) -> dict[str, dict[str, npt.NDArray[Any]]]:
                     f"array without pickling; give its labels one dtype"
                 )
     return tables
+
+
+def _canonical(value: Any) -> Any:
+    """Return a value with numpy scalars converted and negative zero written zero."""
+    if isinstance(value, Mapping):
+        return {key: _canonical(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical(item) for item in value]
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and value == 0.0:
+        return 0.0
+    return value
+
+
+def content_hash(model: Any) -> str:
+    """Return the content hash of a model, as 64 hexadecimal characters.
+
+    The hash covers the structure of version 5 without the name, and every
+    value of the tables of its sets and parameters. The order of the set
+    members, the sets of a variable and the terms of an expression are part
+    of it. The declaration order, the name, the data format of a file and the
+    dtype width of a label are not. Raises TypeError for a definition or for
+    another object that is not a model.
+    """
+    if not isinstance(model, Model):
+        raise TypeError(f"content_hash takes a model; got {type(model).__name__}")
+    mapping = structure(model, 5)
+    mapping.pop("name")
+    mapping.pop("data", None)
+    mapping["sets"] = sorted(mapping["sets"])
+    text = json.dumps(
+        _canonical(mapping),
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=True,
+        ensure_ascii=False,
+    )
+    tables = _tables(model)
+    return hashlib.sha256((text + nb.digest(tables)).encode()).hexdigest()
 
 
 def _check_data_format(

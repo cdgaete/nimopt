@@ -20,6 +20,7 @@ only correct defects of that release, from 0. The releases up to 0.4.1 follow
 
 ### Added
 
+- `content_hash(model)` returns the content hash of a model, as 64 hexadecimal characters. It covers the version 5 structure without the model name and every table value, and it does not depend on the declaration order, on the data format of the file or on the dtype width of a label.
 - File format version 5 stores a model's data as one long table per set and one per parameter, in an `.npz` archive or in a directory of parquet files. `save` writes version 5 by default.
 - `data_format` on `save` selects `"npz"` for one archive or `"parquet"` for a directory of parquet files beside the file. A path with no suffix, a `data_format` other than the two, and `"parquet"` at version 3 or version 4 raise `ValueError`.
 - The extra `parquet` installs `nimblend[parquet]` and its pyarrow. `pip install "nimopt[parquet]"` reads and writes the parquet form.

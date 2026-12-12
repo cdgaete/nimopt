@@ -56,7 +56,7 @@ members through `array(values)` and `identity(into, coord, start)`.
 <!-- surface -->
 | From | Names |
 | --- | --- |
-| `nimopt` | `COLUMN`, `ROW`, `Absence`, `Alias`, `Assembled`, `Coefficient`, `Constraint`, `Definition`, `Diagnosis`, `Explanation`, `Expression`, `Model`, `Option`, `Param`, `Piecewise`, `Relation`, `Row`, `Session`, `Set`, `Solution`, `Sum`, `Term`, `Variable`, `available`, `capabilities`, `dumps`, `load`, `loads`, `options`, `product`, `save`, `subset`, `subset_of` |
+| `nimopt` | `COLUMN`, `ROW`, `Absence`, `Alias`, `Assembled`, `Coefficient`, `Constraint`, `Definition`, `Diagnosis`, `Explanation`, `Expression`, `Model`, `Option`, `Param`, `Piecewise`, `Relation`, `Row`, `Session`, `Set`, `Solution`, `Sum`, `Term`, `Variable`, `available`, `capabilities`, `content_hash`, `dumps`, `load`, `loads`, `options`, `product`, `save`, `subset`, `subset_of` |
 | `nimblend` | `Array`, `DenseArray`, `Domain`, `EntryBuffer`, `SparseArray`, `combined_dims`, `digest`, `from_long`, `from_dense`, `is_canonical`, `read_tables`, `sum_arrays`, `sum_to_dense`, `to_long`, `write_tables`, `StoredCoord`, `ProductCoord`, `SubsetCoord` |
 <!-- /surface -->
 

@@ -24,7 +24,7 @@
 - [Definition](/reference/definition): The symbols and constraints a model is written from, declared before any data exists.
 - [Explanation](/reference/explanation): The shape of what is declared and, where it is built, of what was built from it.
 - [Expressions](/reference/expression): Terms, the frame they share, the sums that reduce them and the relations that bound them.
-- [Files](/reference/files): The file a definition or a model writes, the meaning of each key, the two data sources, and the functions that read and write it.
+- [Files](/reference/files): The file a definition or a model writes, the meaning of each key, the two data sources, the content hash, and the functions that read and write it.
 - [Row and Absence](/reference/inspection): What one row of a built model contains, and which coordinates were dropped from a constraint.
 - [Model](/reference/model): The model that contains the columns, the rows and the objective, and the matrix it assembles.
 - [Param](/reference/param): Coefficients over a set product, from a dense array or from label columns.

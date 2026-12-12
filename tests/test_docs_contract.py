@@ -74,6 +74,7 @@ HOME = {
     "Constraint": "constraint",
     "Definition": "definition",
     "Solution": "solution",
+    "content_hash": "files",
     "dumps": "files",
     "load": "files",
     "loads": "files",

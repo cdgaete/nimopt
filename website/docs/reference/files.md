@@ -1,6 +1,6 @@
 ---
 title: Files
-description: The file a definition or a model writes, the meaning of each key, the two data sources, and the functions that read and write it.
+description: The file a definition or a model writes, the meaning of each key, the two data sources, the content hash, and the functions that read and write it.
 ---
 
 # Files
@@ -221,6 +221,39 @@ dumps(m)
 
 ```text
 ValueError: constraint 'cap' gives where= a domain with no name; declare its members as a parameter and refer to that parameter
+```
+
+</details>
+<!-- /output -->
+
+## `content_hash`
+
+`content_hash(model)` returns the content hash of a model as 64 lowercase hexadecimal characters, the SHA-256 digest of its canonical form.
+
+The canonical form is the structure of version 5 without `name`, followed by every table of the model's sets and parameters in a fixed encoding. The order of the members of a set, the sets of a variable and the terms of an expression are part of it. The name of the model, the order of the declarations, the data format of the file and the dtype width of a label are not. Two models that differ in one parameter value, one label or one bound have two hashes.
+
+A definition raises `TypeError`, and so does another object that is not a model.
+
+```python
+import numpy as np
+from nimopt import Model, Param, Set, Sum, content_hash, dumps, loads
+
+P = Set("P", np.array(["a", "b"]))
+c = Param.from_dense("cost", (P,), np.array([1.0, 2.0]))
+m = Model("m")
+x = m.var("x", (P,), upper=4.0)
+m.set_objective(Sum(P, c[P] * x[P]))
+print(content_hash(m))
+print(content_hash(loads(dumps(m, inline=True))) == content_hash(m))
+```
+
+<!-- output -->
+<details open>
+<summary>Output</summary>
+
+```text
+0f50a7c68ecf750d6f0b0f279ca5c949112c4eb65cb6f1c6bd0159f5dd89ca80
+True
 ```
 
 </details>
